@@ -43,6 +43,22 @@ const INDIAN = new RegExp(
   + `|(${INDIAN_COUNT})${GAP}${LAKH}${AFTER_LAKH}|(?<=(?:₹|(?<![a-z])rs\\.?)${GAP})(${INDIAN_COUNT})${GAP}${BARE_L}${AFTER_LAKH})`, "gi",
 );
 
+// Hindi units as Android and Chrome write them ("12 लाख", "1.5 हज़ार", "3.4 क॰"). The nukta may be precomposed, combining or left out.
+// INVARIANT: अरब is not read, because "5 अरब देश" is five Arab countries. "2 लाख करोड़" multiplies two units, so neither part is read alone.
+const HINDI_END = "(?![\\u0900-\\u0963\\u0966-\\u097f])";
+const HINDI_CRORE = `(?:करो(?:\\u095c|ड\\u093c?)${HINDI_END}|क\\u0970)`;
+const HINDI_LAKH = `लाख${HINDI_END}`;
+const HINDI_THOUSAND = `ह(?:\\u095b|ज\\u093c?)ार${HINDI_END}`;
+const HINDI_HUNDRED = `सौ${HINDI_END}`;
+const HINDI_PART = (unit: string) => `(${INDIAN_COUNT})${GAP}${unit}`;
+const HINDI_STOP = `(?!${GAP}(?:${HINDI_CRORE}|${HINDI_LAKH}|${HINDI_THOUSAND}))`;
+const HINDI = new RegExp(
+  `${INDIAN_START}(?:${HINDI_PART(HINDI_CRORE)}(?:${GAP}${HINDI_PART(HINDI_LAKH)})?(?:${GAP}${HINDI_PART(HINDI_THOUSAND)})?`
+  + `${HINDI_STOP}${noSmallerPart(`${HINDI_LAKH}|${HINDI_THOUSAND}|${HINDI_HUNDRED}`)}`
+  + `|${HINDI_PART(HINDI_LAKH)}(?:${GAP}${HINDI_PART(HINDI_THOUSAND)})?${HINDI_STOP}${noSmallerPart(`${HINDI_THOUSAND}|${HINDI_HUNDRED}`)}`
+  + `|${HINDI_PART(HINDI_THOUSAND)}${HINDI_STOP}${noSmallerPart(HINDI_HUNDRED)})`, "g",
+);
+
 // INVARIANT: "4K" is also a screen, "5M" a length, "5m" five minutes and "$20 M" a size, so read a letter only when it touches the number and a
 // counted noun or a currency sign says what it counts. The words thousand, million and billion need no such help.
 const ENGLISH_ZEROS: Record<string, number> = { k: 3, thousand: 3, m: 6, million: 6, b: 9, billion: 9 };
@@ -121,6 +137,14 @@ export class ShownNumbers {
       const [, crore, croreLakh, lakh, rupeeLakh] = match;
       const scaled = (count: string | undefined, zeros: number) => (count ? Number(`${count.replace(/,/g, "")}e${zeros}`) : 0);
       const value = scaled(crore, 7) + scaled(croreLakh, 5) + scaled(lakh ?? rupeeLakh, 5);
+      if (!Number.isFinite(value)) continue;
+      this.values.add(value);
+      if (NEGATIVE.test(text.slice(Math.max(0, match.index - 6), match.index))) this.values.add(-value);
+    }
+    for (const match of text.matchAll(HINDI)) {
+      const [, crore, croreLakh, croreThousand, lakh, lakhThousand, thousand] = match;
+      const scaled = (count: string | undefined, zeros: number) => (count ? Number(`${count.replace(/,/g, "")}e${zeros}`) : 0);
+      const value = scaled(crore, 7) + scaled(croreLakh ?? lakh, 5) + scaled(croreThousand ?? lakhThousand ?? thousand, 3);
       if (!Number.isFinite(value)) continue;
       this.values.add(value);
       if (NEGATIVE.test(text.slice(Math.max(0, match.index - 6), match.index))) this.values.add(-value);

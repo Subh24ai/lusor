@@ -93,6 +93,30 @@ describe("ShownNumbers", () => {
   });
 
   test.each([
+    ["12 लाख बार देखा गया", 1200000], ["1.2 लाख", 120000], ["1.5 हज़ार", 1500], ["1.5 हजार", 1500], ["1.5 ह\u095bार", 1500], ["3.4 करोड़", 34000000],
+    ["3.4 करो\u095c", 34000000], ["3.4 करोड", 34000000], ["3.4 क॰", 34000000], ["₹12लाख", 1200000], ["₹1,200 करोड़", 12000000000],
+    ["2 करोड़ 50 लाख", 25000000], ["2 लाख 50 हज़ार", 250000], ["1 करोड़ 20 लाख 50 हज़ार", 12050000], ["1 करोड़ 50 हज़ार", 10050000],
+    ["-₹1.2 लाख", -120000], ["5 हज़ार।", 5000], ["2-3 लाख", 300000], ["1 लाख 2 लाख", 100000], ["1 लाख 2 लाख", 200000], ["12 लाख", 12],
+  ])("Hindi units: %s shows %d", (text, value) => {
+    expect(shows(text, value)).toBe(true);
+  });
+
+  test.each([
+    ["12 लाख", 120000], ["1.2 लाख", 200000], ["1.2 लाख", -120000], ["2 करोड़ 50 लाख", 20000000], ["2 करोड़ 50 लाख", 5000000],
+    ["2 लाख 50 हज़ार", 200000], ["2 लाख 50 हज़ार", 50000], ["2 लाख करोड़", 200000], ["5 हज़ार करोड़", 5000], ["2 हज़ार 5 सौ", 2000],
+    ["2 लाख\n50 हज़ार", 250000], ["5 अरब देश", 5000000000], ["5 लाखों", 500000], ["5 हज़ारों", 5000], ["1\u202f000 लाख", 0],
+  ])("Hindi units: %s does not show %d", (text, value) => {
+    expect(shows(text, value)).toBe(false);
+  });
+
+  test("reads the compact numbers Hindi locales write", () => {
+    for (const compactDisplay of ["short", "long"] as const) {
+      const hindi = new Intl.NumberFormat("hi-IN", { notation: "compact", compactDisplay });
+      for (const value of [1500, 12000, 120000, 1200000, 34000000]) expect(shows(hindi.format(value), value)).toBe(true);
+    }
+  });
+
+  test.each([
     ["1.2M views", 1200000], ["12.3K likes", 12300], ["12.3k likes", 12300], ["2.3B views", 2300000000], ["1.14M views", 1140000], ["1,234K followers", 1234000],
     ["45.6M monthly listeners", 45600000], ["12K global ratings", 12000], ["5K+ bought in past month", 5000], ["1M+ Downloads", 1000000],
     ["**Likes**: 12.3K", 12300], ["Views: 1.2M", 1200000], ["Lofi beats - 10 minutes - 1.2M views - 2 years ago", 1200000],
